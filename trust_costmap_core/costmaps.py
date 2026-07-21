@@ -55,6 +55,7 @@ class _BaseCostmap:
         self.direct = {}
         self.revision = 0
         self._claims = []
+        self._trust_model = None
         self._evidence = np.zeros_like(self.initial_grid, dtype=float)
 
     def in_bounds(self, cell):
