@@ -1,0 +1,1 @@
+{"scenario_id":"mixed_dynamic","map_npy":"../converted_maps/005_map_rotated/static_grid.npy","seed":1,"max_steps":180,"primary_ego_robot_id":0,"robots":[{"robot_id":0,"role":"ego","start_cell":[5,2],"goal_cell":[10,2]}],"trust":{}}
