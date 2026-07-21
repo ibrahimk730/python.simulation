@@ -9,6 +9,12 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from matplotlib.colors import ListedColormap, BoundaryNorm
+from trust_costmap_core import (
+    CostmapConfig,
+    OccupancyClaim,
+    PlanningCostView,
+    make_costmap_method,
+)
 
 
 
@@ -1036,6 +1042,8 @@ class PeerReport:
     claim: ClaimType
     timestamp: int
     is_malicious: bool = False
+    confidence: float = 1.0
+    claim_id: str | None = None
 
 
 @dataclass
@@ -1045,6 +1053,8 @@ class PendingClaim:
     claim: ClaimType
     timestamp: int
     is_malicious: bool = False
+    confidence: float = 1.0
+    claim_id: str | None = None
 
 @dataclass
 class DeliveryTask:
@@ -1705,7 +1715,7 @@ class AStarPlanner4:
         # Manhattan distance is appropriate for 4-direction movement.
         return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
-    def plan(self, belief_map, start, goal):
+    def plan(self, belief_map, start, goal, now=0):
         if not belief_map.in_bounds(start):
             raise RuntimeError(f"start out of bounds: {start}")
 
@@ -1734,7 +1744,7 @@ class AStarPlanner4:
                 break
 
             for neighbor in self.neighbors_4(current):
-                step_cost = belief_map.traversal_cost(neighbor)
+                step_cost = belief_map.traversal_cost(neighbor) if isinstance(belief_map, PlanningCostView) else belief_map.traversal_cost(neighbor)
 
                 if math.isinf(step_cost):
                     continue
@@ -2337,6 +2347,8 @@ class GridRobot:
         sensor_radius=4,
         is_malicious=False,
         trust_initial_value=TRUST_INITIAL_VALUE,
+        costmap_method="hard_threshold",
+        costmap_config=None,
     ):
         self.robot_id = int(robot_id)
         self.position_cell = tuple(start_cell)
@@ -2360,6 +2372,14 @@ class GridRobot:
         self.is_malicious = bool(is_malicious)
 
         self.belief_map = RobotBeliefMap(initial_grid)
+        self.costmap_method_name = str(costmap_method)
+        self.costmap = None
+        if self.costmap_method_name != "hard_threshold":
+            self.costmap = make_costmap_method(
+                self.costmap_method_name,
+                initial_grid,
+                costmap_config or CostmapConfig(),
+            )
 
         if self.belief_map.is_blocked_for_planning(self.position_cell):
             raise ValueError(
@@ -2445,10 +2465,11 @@ class GridRobot:
 
         return self.path[self.path_index + 1]
 
-    def plan_path(self):
+    def plan_path(self, now=0):
+        planning_map = PlanningCostView(self.costmap, now) if self.costmap is not None else self.belief_map
         try:
             self.path, self.last_plan_stats = self.planner.plan(
-                self.belief_map,
+                planning_map,
                 self.position,
                 self.goal,
             )
@@ -2468,7 +2489,7 @@ class GridRobot:
         self.path_index = 0
         self.replan_count += 1
 
-    def path_invalid_or_empty(self):
+    def path_invalid_or_empty(self, now=0):
         if not self.path:
             return True
 
@@ -2485,8 +2506,9 @@ class GridRobot:
             if self.position_cell != self.goal:
                 return True
 
+        planning_map = PlanningCostView(self.costmap, now) if self.costmap is not None else self.belief_map
         for cell in self.path[self.path_index:]:
-            if self.belief_map.is_blocked_for_planning(cell):
+            if planning_map.is_blocked_for_planning(cell):
                 return True
 
         return False
@@ -2503,6 +2525,8 @@ class GridRobot:
         )
 
         changed = self.belief_map.update_from_sensor(observations, timestamp)
+        if self.costmap is not None:
+            changed = self.costmap.update_from_sensor(observations, timestamp)
 
         self.verify_pending_claims(observations, timestamp)
 
@@ -2539,7 +2563,10 @@ class GridRobot:
                     CellState.TEMPORARILY_BLOCKED,
                 )
 
-            self.trust_model.verify_claim(claim, truth_matches)
+            try:
+                self.trust_model.verify_claim(claim, truth_matches, verification_timestamp=timestamp)
+            except TypeError:
+                self.trust_model.verify_claim(claim, truth_matches)
 
             if truth_matches:
                 self.verified_true_reports += 1
@@ -2559,7 +2586,7 @@ class GridRobot:
 
         self.pending_claims = still_pending
 
-    def process_inbox(self):
+    def process_inbox(self, now=0):
         accepted = []
         rejected = []
 
@@ -2567,10 +2594,19 @@ class GridRobot:
             sender_trust = self.trust_model.score(report.sender_id)
 
             if self.trust_model.should_accept(report):
-                applied = self.belief_map.apply_peer_report(
-                    report,
-                    sender_trust,
-                )
+                if self.costmap is not None:
+                    claim = OccupancyClaim(
+                        sender_id=report.sender_id,
+                        target_cell=tuple(report.target_cell),
+                        claim=int(report.claim),
+                        timestamp=report.timestamp,
+                        confidence=report.confidence,
+                        is_malicious=report.is_malicious,
+                        claim_id=report.claim_id,
+                    )
+                    applied = self.costmap.receive_claim(claim, self.trust_model, now)
+                else:
+                    applied = self.belief_map.apply_peer_report(report, sender_trust)
 
                 if applied:
                     self.accepted_reports += 1
@@ -2583,6 +2619,8 @@ class GridRobot:
                             claim=report.claim,
                             timestamp=report.timestamp,
                             is_malicious=report.is_malicious,
+                            confidence=report.confidence,
+                            claim_id=report.claim_id,
                         )
                     )
 
@@ -3481,7 +3519,7 @@ def run_simulation(grid=None, prior_grid=None):
         for robot in robots:
             old_path = list(robot.path)
 
-            accepted, rejected = robot.process_inbox()
+            accepted, rejected = robot.process_inbox(step)
 
             for report in accepted:
                 if report.is_malicious and report.claim == ClaimType.BLOCKED:
