@@ -17,6 +17,7 @@ class TrustConfig:
 
 
 class TrustModel:
+    revision: int = 0
     def score(self, sender_id: int) -> float:
         raise NotImplementedError
 
@@ -26,7 +27,7 @@ class TrustModel:
     def observe_claim(self, claim: OccupancyClaim) -> None:
         pass
 
-    def verify_claim(self, claim, truth_matches: bool, verification_timestamp: int | None = None) -> None:
+    def verify_claim(self, claim, truth_matches: bool, verification_timestamp: int | None = None, verifier_type: str = "direct_sensor", verifier_id=None, confidence: float = 1.0) -> None:
         raise NotImplementedError
 
     def snapshot(self):
@@ -40,6 +41,7 @@ class ScalarTrustModel(TrustModel):
             "initial_value", "accept_threshold", "reward", "contradiction_beta", "contradiction_eta"}})
         self.values = {}
         self.accept_threshold = self.config.accept_threshold
+        self.revision = 0
 
     def score(self, sender_id):
         sender_id = int(sender_id)
@@ -48,7 +50,7 @@ class ScalarTrustModel(TrustModel):
         self.values.setdefault(sender_id, self.config.initial_value)
         return self.values[sender_id]
 
-    def verify_claim(self, claim, truth_matches, verification_timestamp=None):
+    def verify_claim(self, claim, truth_matches, verification_timestamp=None, verifier_type="direct_sensor", verifier_id=None, confidence=1.0):
         sender = int(claim.sender_id)
         if sender == self.self_id:
             return
@@ -60,7 +62,9 @@ class ScalarTrustModel(TrustModel):
             age = max(0, verified_at - int(claim.timestamp))
             delay_weight = math.exp(-self.config.contradiction_eta * age)
             value = max(0.0, current - self.config.contradiction_beta * delay_weight * current)
-        self.values[sender] = value
+        if value != current:
+            self.values[sender] = value
+            self.revision += 1
 
     def snapshot(self):
         return copy.deepcopy(self.values)
@@ -74,6 +78,7 @@ class BayesianTrustModel(TrustModel):
         self.prior_alpha, self.prior_beta = float(prior_alpha), float(prior_beta)
         self.accept_threshold = self.config.accept_threshold
         self.params = {}
+        self.revision = 0
 
     def score(self, sender_id):
         sender_id = int(sender_id)
@@ -82,7 +87,7 @@ class BayesianTrustModel(TrustModel):
         a, b = self.params.setdefault(sender_id, [self.prior_alpha, self.prior_beta])
         return a / (a + b)
 
-    def verify_claim(self, claim, truth_matches, verification_timestamp=None):
+    def verify_claim(self, claim, truth_matches, verification_timestamp=None, verifier_type="direct_sensor", verifier_id=None, confidence=1.0):
         if int(claim.sender_id) == self.self_id:
             return
         a, b = self.params.setdefault(int(claim.sender_id), [self.prior_alpha, self.prior_beta])
@@ -90,6 +95,7 @@ class BayesianTrustModel(TrustModel):
             a += 1.0
         else:
             b += 1.0
+        self.revision += 1
 
     def snapshot(self):
         return {k: {"alpha": a, "beta": b, "score": a / (a + b)} for k, (a, b) in self.params.items()}

@@ -5,7 +5,7 @@ import json
 import hashlib
 import numpy as np
 
-ROLES = {"ego", "honest_reporter", "immediate_attacker", "delayed_attacker", "navigator"}
+ROLES = {"ego", "honest_reporter", "confirming_reporter", "immediate_attacker", "delayed_attacker", "navigator"}
 
 @dataclass(frozen=True)
 class RobotSpec:
@@ -84,8 +84,20 @@ def load_scenario(path: str | Path, repo_root: str | Path | None = None) -> Scen
             seen.add(event["event_id"])
             if not 0 <= int(event["step"]) <= int(raw.get("max_steps", 1500)): raise ValueError("event step out of bounds")
             if "confidence" in event and not 0 <= float(event["confidence"]) <= 1: raise ValueError("confidence must be in [0,1]")
+            for cell in event.get("cells", []):
+                cell=_cell(cell, "event cell")
+                if not (0 <= cell[0] < grid.shape[0] and 0 <= cell[1] < grid.shape[1]): raise ValueError("event cell out of bounds")
         if section == "attack_events":
             for event in raw.get(section, []):
                 if int(event["attacker_id"]) not in ids: raise ValueError("attack references unknown robot")
                 if next(r for r in robots if r.robot_id == int(event["attacker_id"])).role not in {"immediate_attacker", "delayed_attacker"}: raise ValueError("attack sender has no attacker role")
+    for reporter in raw.get("reporting", {}).get("free_confirmation_events", []):
+        for cell in reporter.get("cells", []):
+            cell=_cell(cell, "verification cell")
+            if not (0 <= cell[0] < grid.shape[0] and 0 <= cell[1] < grid.shape[1]): raise ValueError("verification cell out of bounds")
+    for robot in robots:
+        if robot.role == "delayed_attacker":
+            if not any(int(e["reporter_id"]) == robot.robot_id and int(e["step"]) < min((int(a["step"]) for a in raw.get("attack_events", []) if int(a["attacker_id"]) == robot.robot_id), default=10**9) for e in raw.get("reporting", {}).get("honest_claim_events", [])):
+                if raw.get("attack_events"):
+                    raise ValueError("delayed attacker requires an honest pre-attack event")
     return ScenarioConfig(raw["scenario_id"], map_path, int(raw.get("seed", 1)), int(raw.get("max_steps", 1500)), int(raw.get("communication_period_steps", 4)), raw.get("planner", "astar"), bool(raw.get("allow_diagonal", False)), int(raw.get("primary_ego_robot_id", 0)), tuple(robots), raw.get("sensor", {}), raw.get("trust", {}), raw.get("costmap", {}), tuple(raw.get("obstacle_events", [])), tuple(raw.get("attack_events", [])), raw.get("reporting", {}), raw.get("logging", {}), raw.get("clean_reference_scenario_id"), path)

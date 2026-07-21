@@ -17,6 +17,6 @@ def main(argv=None):
         run_trial(TrialRequest(Path(args.scenario),args.method,args.seed if hasattr(args,"seed") else None,Path(args.claim_stream) if args.claim_stream else None,Path(args.output),args.no_animation)); return 0
     if args.command=="record":
         s=load_scenario(args.scenario); from .runner import _claims_for_scenario
-        out=Path(args.output); name=f"{s.scenario_id}__seed_{args.seed or s.seed}.claims.jsonl"; write_claim_stream(out/name,_claims_for_scenario(s),{"scenario_id":s.scenario_id,"map_hash":s.map_hash,"seed":args.seed or s.seed}); return 0
+        out=Path(args.output); resolved_seed=args.seed or s.seed; name=f"{s.scenario_id}__seed_{resolved_seed}.claims.jsonl"; write_claim_stream(out/name,_claims_for_scenario(s,resolved_seed),{"scenario_id":s.scenario_id,"map_hash":s.map_hash,"seed":resolved_seed}); return 0
     run_batch(args.scenarios,args.methods,parse_seeds(args.seeds),args.output,args.no_animation); return 0
 if __name__=="__main__": raise SystemExit(main())

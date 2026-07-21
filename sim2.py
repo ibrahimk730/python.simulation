@@ -3234,7 +3234,7 @@ def broadcast_reports(robots, reports_by_sender):
                 robot.receive_report(report)
 
 
-def run_simulation(grid=None, prior_grid=None):
+def run_simulation(grid=None, prior_grid=None, costmap_method="hard_threshold", costmap_config=None):
     np.random.seed(RANDOM_SEED)
 
     if grid is None:
@@ -3315,6 +3315,8 @@ def run_simulation(grid=None, prior_grid=None):
             task_queue=tasks_by_robot[robot_id],
             sensor_radius=SENSOR_RADIUS,
             is_malicious=(robot_id == malicious_robot_id),
+            costmap_method=costmap_method,
+            costmap_config=costmap_config,
         )
         robots.append(robot)
 
@@ -4411,6 +4413,12 @@ def parse_args():
         action="store_true",
         help="Disable animation",
     )
+    parser.add_argument(
+        "--costmap-method",
+        choices=["hard_threshold", "soft_probabilistic", "time_decay", "trust_fused", "source_linked"],
+        default="hard_threshold",
+        help="Costmap method used for planning",
+    )
 
     return parser.parse_args()
 
@@ -4435,6 +4443,7 @@ if __name__ == "__main__":
     world, robots, log = run_simulation(
         grid=grid,
         prior_grid=prior_grid,
+        costmap_method=args.costmap_method,
     )
 
     # DEBUG: inspect why the malicious robot did or did not move

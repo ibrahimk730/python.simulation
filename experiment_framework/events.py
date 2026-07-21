@@ -7,7 +7,7 @@ class WorldObstacleEvent:
 
 @dataclass(frozen=True)
 class OccupancyClaim:
-    sender_id: int; target_cell: tuple[int,int]; claim: str; confidence: float; step: int; is_malicious: bool = False; claim_id: str = ""; recipients: tuple[int,...] | None = None
+    sender_id: int; target_cell: tuple[int,int]; claim: str; confidence: float; step: int; is_malicious: bool = False; claim_id: str = ""; recipients: tuple[int,...] | None = None; event_id: str | None = None; source_kind: str = "scripted_claim"
 
 @dataclass(frozen=True)
 class ClaimEvent:

@@ -56,6 +56,7 @@ class _BaseCostmap:
         self.revision = 0
         self._claims = []
         self._trust_model = None
+        self._claim_trust = {}
         self._evidence = np.zeros_like(self.initial_grid, dtype=float)
 
     def in_bounds(self, cell):
@@ -124,6 +125,8 @@ class _BaseCostmap:
     def traversal_cost(self, anchor_cell, now=0):
         if self.is_blocked_for_planning(anchor_cell, now):
             return float("inf")
+        if not self.config.use_soft_cost:
+            return float("inf") if any(self.occupancy_probability(cell, now) > self.config.hard_threshold for cell in self._footprint(anchor_cell)) else 1.0
         return max(1.0 + self.config.lambda_cost * self.occupancy_probability(cell, now) ** self.config.probability_exponent for cell in self._footprint(anchor_cell))
 
     def display_grid(self, now=0):
@@ -138,6 +141,28 @@ class _BaseCostmap:
 
     def active_claim_count(self, now=None):
         return len(self._claims)
+
+    def prune_claims(self, now, trust_model=None):
+        kept=[]; removed=0
+        for claim in self._claims:
+            age=max(0, int(now)-int(claim.timestamp))
+            trust=trust_model.score(claim.sender_id) if trust_model else 1.0
+            weight=abs(float(claim.confidence)*trust)
+            if (self.config.claim_max_age is not None and age > self.config.claim_max_age) or weight < self.config.claim_prune_weight_epsilon:
+                removed += 1
+            else: kept.append(claim)
+        if removed:
+            self._claims=kept; self.revision += 1
+            if hasattr(self, "_evidence") and self.name in {"hard_threshold", "soft_probabilistic", "trust_fused"}:
+                self._evidence.fill(0.0)
+                for claim in self._claims:
+                    weight=float(claim.confidence)
+                    if self.name == "trust_fused": weight *= claim.report_time_trust if claim.report_time_trust is not None else (trust_model.score(claim.sender_id) if trust_model else 1.0)
+                    self._evidence[claim.target_cell] += weight if claim.claim != ClaimType.FREE else -weight
+        return removed
+
+    def revision_token(self, trust_model=None):
+        return (self.revision, getattr(trust_model, "revision", 0))
 
     def estimated_memory_bytes(self):
         return int(self.initial_grid.nbytes + self._evidence.nbytes + len(self._claims) * 96 + len(self.direct) * 32)
@@ -160,7 +185,7 @@ class HardThresholdCostmap(_BaseCostmap):
         if not self.in_bounds(claim.target_cell) or self._valid_safety(claim.target_cell):
             return False
         self._claims.append(claim)
-        weight = float(claim.confidence) * (trust_model.score(claim.sender_id) if trust_model else 1.0)
+        weight = float(claim.confidence)
         self._evidence[claim.target_cell] += weight if claim.claim != ClaimType.FREE else -weight
         self.revision += 1
         return True
@@ -206,8 +231,11 @@ class TrustFusedCostmap(SoftProbabilisticCostmap):
     name = "trust_fused"
     def receive_claim(self, claim, trust_model, now):
         if not self.in_bounds(claim.target_cell) or self._valid_safety(claim.target_cell): return False
+        if claim.report_time_trust is None and trust_model is not None:
+            from dataclasses import replace
+            claim = replace(claim, report_time_trust=float(trust_model.score(claim.sender_id)))
         self._claims.append(claim)
-        weight = claim.confidence * (trust_model.score(claim.sender_id) if trust_model else 1.0)
+        weight = claim.confidence * (claim.report_time_trust if claim.report_time_trust is not None else 1.0)
         self._evidence[claim.target_cell] += weight if claim.claim != ClaimType.FREE else -weight
         self.revision += 1; return True
 
@@ -221,20 +249,29 @@ class SourceLinkedCostmap(TimeDecayCostmap):
             if claim.target_cell != tuple(cell): continue
             age = max(0, int(now) - claim.timestamp)
             if self.config.claim_max_age is not None and age > self.config.claim_max_age: continue
-            sender_weight = trust.score(claim.sender_id) if (trust and self.config.use_current_trust) else 1.0
+            sender_weight = trust.score(claim.sender_id) if (trust and self.config.use_current_trust) else (claim.report_time_trust if claim.report_time_trust is not None else 1.0)
             decay = math.exp(-self.config.claim_decay_gamma * age) if self.config.use_time_decay else 1.0
             evidence += claim.confidence * sender_weight * decay * (1.0 if claim.claim != ClaimType.FREE else -1.0)
         return self._prob_from_evidence(cell, evidence)
 
     def receive_claim(self, claim, trust_model, now):
         if not self.in_bounds(claim.target_cell) or self._valid_safety(claim.target_cell): return False
-        if not hasattr(self, "_trust_model"): self._trust_model = trust_model
-        else: self._trust_model = trust_model
+        self._trust_model = trust_model
+        if claim.report_time_trust is None and trust_model is not None:
+            from dataclasses import replace
+            claim = replace(claim, report_time_trust=float(trust_model.score(claim.sender_id)))
         self._claims.append(claim); self.revision += 1; return True
 
 
 def make_costmap_method(method_name, initial_grid, config=None):
     config = config or CostmapConfig()
+    from dataclasses import replace
+    if method_name == "source_linked_no_time_decay":
+        method_name, config = "source_linked", replace(config, use_time_decay=False)
+    elif method_name in {"source_linked_report_time_trust", "source_linked_no_retroactive_trust"}:
+        method_name, config = "source_linked", replace(config, use_current_trust=False)
+    elif method_name == "source_linked_hard_threshold":
+        method_name, config = "source_linked", replace(config, use_soft_cost=False)
     methods = {"hard_threshold": HardThresholdCostmap, "soft_probabilistic": SoftProbabilisticCostmap,
                "time_decay": TimeDecayCostmap, "trust_fused": TrustFusedCostmap, "source_linked": SourceLinkedCostmap}
     try: return methods[method_name](initial_grid, config)

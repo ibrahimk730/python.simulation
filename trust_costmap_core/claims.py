@@ -20,6 +20,7 @@ class OccupancyClaim:
     confidence: float = 1.0
     is_malicious: bool = False
     claim_id: str | None = None
+    report_time_trust: float | None = None
 
     def __post_init__(self):
         cell = self.target_cell
@@ -40,6 +41,8 @@ class OccupancyClaim:
             pass
         object.__setattr__(self, "target_cell", (int(cell[0]), int(cell[1])))
         object.__setattr__(self, "claim", claim)
+        if self.report_time_trust is not None and not 0.0 <= float(self.report_time_trust) <= 1.0:
+            raise ValueError("report_time_trust must be in [0, 1]")
 
 
 PendingClaim = OccupancyClaim
