@@ -1,0 +1,206 @@
+[
+  {
+    "source_pgm": "/Users/ibrahimkhan/Desktop/physical_ai/maps_repo/maps/002/map.pgm",
+    "source_yaml": "/Users/ibrahimkhan/Desktop/physical_ai/maps_repo/maps/002/map.yaml",
+    "output_npy": "/Users/ibrahimkhan/Desktop/physical_ai/converted_maps/002_map/static_grid.npy",
+    "preview_png": "/Users/ibrahimkhan/Desktop/physical_ai/converted_maps/002_map/preview.png",
+    "original_shape_rows_cols": [
+      1504,
+      1536
+    ],
+    "converted_shape_rows_cols": [
+      188,
+      192
+    ],
+    "downsample_factor": 8,
+    "original_resolution_m_per_cell": 0.02,
+    "converted_resolution_m_per_cell": 0.16,
+    "origin": [
+      -10.0,
+      -20.24,
+      0.0
+    ],
+    "occupied_thresh": 0.65,
+    "free_thresh": 0.196,
+    "negate": 0,
+    "unknown_as_blocked": true,
+    "added_static_boundary": true,
+    "occupied_pixel_threshold": 80,
+    "free_pixel_threshold": 230,
+    "cell_state_ids": {
+      "0": "free",
+      "1": "occupied_static",
+      "2": "occupied_dynamic",
+      "3": "unknown",
+      "4": "temporarily_blocked",
+      "5": "congested",
+      "6": "pickup",
+      "7": "dropoff",
+      "8": "charging"
+    },
+    "summary": {
+      "free": {
+        "count": 8558,
+        "percent": 23.708998226950353
+      },
+      "occupied_static": {
+        "count": 27538,
+        "percent": 76.29100177304964
+      }
+    },
+    "suggested_cells": {
+      "start_top_left": [
+        35,
+        14
+      ],
+      "start_bottom_left": [
+        124,
+        117
+      ],
+      "goal_bottom_right": [
+        124,
+        134
+      ],
+      "goal_top_right": [
+        35,
+        14
+      ]
+    }
+  },
+  {
+    "source_pgm": "/Users/ibrahimkhan/Desktop/physical_ai/maps_repo/maps/005/map.pgm",
+    "source_yaml": "/Users/ibrahimkhan/Desktop/physical_ai/maps_repo/maps/005/map.yaml",
+    "output_npy": "/Users/ibrahimkhan/Desktop/physical_ai/converted_maps/005_map/static_grid.npy",
+    "preview_png": "/Users/ibrahimkhan/Desktop/physical_ai/converted_maps/005_map/preview.png",
+    "original_shape_rows_cols": [
+      384,
+      640
+    ],
+    "converted_shape_rows_cols": [
+      48,
+      80
+    ],
+    "downsample_factor": 8,
+    "original_resolution_m_per_cell": 0.05,
+    "converted_resolution_m_per_cell": 0.4,
+    "origin": [
+      -7.0,
+      -10.5,
+      0.0
+    ],
+    "occupied_thresh": 0.65,
+    "free_thresh": 0.196,
+    "negate": 0,
+    "unknown_as_blocked": true,
+    "added_static_boundary": true,
+    "occupied_pixel_threshold": 80,
+    "free_pixel_threshold": 230,
+    "cell_state_ids": {
+      "0": "free",
+      "1": "occupied_static",
+      "2": "occupied_dynamic",
+      "3": "unknown",
+      "4": "temporarily_blocked",
+      "5": "congested",
+      "6": "pickup",
+      "7": "dropoff",
+      "8": "charging"
+    },
+    "summary": {
+      "free": {
+        "count": 1227,
+        "percent": 31.953125
+      },
+      "occupied_static": {
+        "count": 2613,
+        "percent": 68.046875
+      }
+    },
+    "suggested_cells": {
+      "start_top_left": [
+        13,
+        12
+      ],
+      "start_bottom_left": [
+        46,
+        34
+      ],
+      "goal_bottom_right": [
+        46,
+        52
+      ],
+      "goal_top_right": [
+        13,
+        31
+      ]
+    }
+  },
+  {
+    "source_pgm": "/Users/ibrahimkhan/Desktop/physical_ai/maps_repo/maps/005/map_rotated.pgm",
+    "source_yaml": "/Users/ibrahimkhan/Desktop/physical_ai/maps_repo/maps/005/map.yaml",
+    "output_npy": "/Users/ibrahimkhan/Desktop/physical_ai/converted_maps/005_map_rotated/static_grid.npy",
+    "preview_png": "/Users/ibrahimkhan/Desktop/physical_ai/converted_maps/005_map_rotated/preview.png",
+    "original_shape_rows_cols": [
+      286,
+      423
+    ],
+    "converted_shape_rows_cols": [
+      35,
+      52
+    ],
+    "downsample_factor": 8,
+    "original_resolution_m_per_cell": 0.05,
+    "converted_resolution_m_per_cell": 0.4,
+    "origin": [
+      -7.0,
+      -10.5,
+      0.0
+    ],
+    "occupied_thresh": 0.65,
+    "free_thresh": 0.196,
+    "negate": 0,
+    "unknown_as_blocked": true,
+    "added_static_boundary": true,
+    "occupied_pixel_threshold": 80,
+    "free_pixel_threshold": 230,
+    "cell_state_ids": {
+      "0": "free",
+      "1": "occupied_static",
+      "2": "occupied_dynamic",
+      "3": "unknown",
+      "4": "temporarily_blocked",
+      "5": "congested",
+      "6": "pickup",
+      "7": "dropoff",
+      "8": "charging"
+    },
+    "summary": {
+      "free": {
+        "count": 1156,
+        "percent": 63.51648351648352
+      },
+      "occupied_static": {
+        "count": 664,
+        "percent": 36.48351648351648
+      }
+    },
+    "suggested_cells": {
+      "start_top_left": [
+        2,
+        8
+      ],
+      "start_bottom_left": [
+        33,
+        2
+      ],
+      "goal_bottom_right": [
+        33,
+        50
+      ],
+      "goal_top_right": [
+        2,
+        50
+      ]
+    }
+  }
+]
